@@ -24,23 +24,26 @@ class RiskManager:
     size = (account_value × risk_per_trade) / stop_distance
     """
 
-    def __init__(self, 
+    def __init__(self,
                  max_position_risk=0.01,   # 1% per trade
                  max_portfolio_heat=0.06,   # 6% total open risk
                  max_daily_loss=0.05,       # 5% daily drawdown gate
-                 min_signal_quality="B"):   # Minimum signal quality
-        
+                 min_signal_quality="B",    # Minimum signal quality
+                 min_risk_reward=1.5,       # Minimum R:R accepted
+                 max_trades_per_day=20):    # Daily trade cap
+
         self.max_position_risk = max_position_risk
         self.max_portfolio_heat = max_portfolio_heat
         self.max_daily_loss = max_daily_loss
         self.min_signal_quality = min_signal_quality
+        self.min_risk_reward = min_risk_reward
         self.quality_rank = {"A+": 4, "A": 3, "B": 2, "C": 1}
-        
+
         self.open_positions = {}
         self.daily_pnl = 0.0
         self.day_start_equity = None
         self.trade_count_today = 0
-        self.max_trades_per_day = 20
+        self.max_trades_per_day = max_trades_per_day
         
     def set_day_start_equity(self, equity):
         """Call at start of each trading day."""
@@ -189,8 +192,8 @@ class RiskManager:
         
         # ─── Check 7: Risk/Reward Minimum ─────────────────────────────
         rr = signal.get("risk_reward", 0)
-        if rr < 1.5:
-            result["checks"].append(f"❌ R:R {rr:.1f} below minimum 1.5")
+        if rr < self.min_risk_reward:
+            result["checks"].append(f"❌ R:R {rr:.1f} below minimum {self.min_risk_reward}")
             result["rejection_reason"] = f"Risk/reward {rr:.1f}:1 insufficient"
             return result
         result["checks"].append(f"✅ R:R {rr:.1f}:1 — acceptable")

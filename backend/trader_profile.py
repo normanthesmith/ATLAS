@@ -71,7 +71,7 @@ class TraderProfile:
     revenge_trade_delay_minutes: int = 10      # Delay if trade < 2min after loss
     
     # ── Macro Regime Gate ──────────────────────────────────────
-    macro_gate_strictness: str = "STRICT"  # STRICT | MODERATE | RELAXED
+    macro_gate_strictness: str = "MODERATE"  # STRICT | MODERATE | RELAXED
     # STRICT: no longs in risk-off, no shorts in risk-on
     # MODERATE: reduce size in opposing regime
     # RELAXED: macro context only, no hard gate

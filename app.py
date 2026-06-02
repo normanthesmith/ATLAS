@@ -223,16 +223,6 @@ def health():
     })
 
 
-if __name__ == "__main__":
-    port = int(os.getenv("FLASK_PORT", 5000))
-    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-
-    logger.info(f"ATLAS starting on port {port}")
-    engine.start()
-
-    app.run(host="0.0.0.0", port=port, debug=debug, use_reloader=False)
-
-
 # ─── Profile Management ──────────────────────────────────────────────────────
 
 @app.route("/api/profile", methods=["GET"])
@@ -278,3 +268,19 @@ def get_thesis(symbol):
     if progress:
         return jsonify(progress)
     return jsonify({"error": "No open position or data"}), 404
+
+
+# ─── Entry Point ─────────────────────────────────────────────────────────────
+# NOTE: this block stays at the very end of the file. app.run() blocks, so any
+# @app.route defined below it would never be registered.
+
+# Start the background scan loop on import too, so the engine runs under a WSGI
+# server (gunicorn) and not only under `python app.py`.
+engine.start()
+
+if __name__ == "__main__":
+    port = int(os.getenv("FLASK_PORT", 5000))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+
+    logger.info(f"ATLAS starting on port {port}")
+    app.run(host="0.0.0.0", port=port, debug=debug, use_reloader=False)

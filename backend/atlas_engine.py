@@ -40,6 +40,8 @@ class ATLASEngine:
             max_portfolio_heat=self.profile.max_portfolio_heat_pct,
             max_daily_loss=self.profile.max_daily_loss_pct,
             min_signal_quality=self.profile.min_signal_quality,
+            min_risk_reward=self.profile.min_risk_reward,
+            max_trades_per_day=self.profile.max_trades_per_day,
         )
         self.executor = AlpacaExecutor()
 
@@ -56,13 +58,15 @@ class ATLASEngine:
         self.active_signals = {}
         self.trade_log = []
         self.system_log = []
-        self._auto_trading = False
+        self._auto_trading = os.getenv("AUTO_TRADE", "false").lower() == "true"
         self._paused_by_circuit_breaker = False
         self._consecutive_losses = 0
         self._lock = threading.Lock()
 
         self._log(f"ATLAS Engine v2 initialised | Profile: {self.profile.name}")
         self._log(f"Account: ${self.profile.account_size:,.0f} | Risk/trade: {self.profile.risk_per_trade_pct*100:.1f}%")
+        self._log(f"Auto-trading: {'ENABLED' if self._auto_trading else 'DISABLED'} (set AUTO_TRADE=true to auto-enable)",
+                  "WARNING" if self._auto_trading else "INFO")
 
     def _log(self, message, level="INFO"):
         entry = {"timestamp": datetime.now(timezone.utc).isoformat(),
@@ -94,14 +98,14 @@ class ATLASEngine:
 
     def _scan_cycle(self):
         now = datetime.now(timezone.utc)
-    
-        # Only scan during market hours (14:00-21:30 UTC = 9:00-16:30 ET)
-        # Plus 30 min pre-market buffer
-        
-        if not (13, 30) <= (now.hour, now.minute) <= (21, 30):
-            self._log(f"Market closed - next scan at 13:30 UTC")
-        return
-        
+
+        # Only scan when the market is open. Uses the Alpaca clock when
+        # connected; in demo mode is_market_open() returns True so local
+        # testing still scans.
+        if not self.executor.is_market_open():
+            self._log("Market closed — skipping scan cycle")
+            return
+
         self._log(f"Scan cycle at {now.strftime('%H:%M:%S')} UTC")
 
         account = self.executor.get_account()
@@ -276,7 +280,7 @@ class ATLASEngine:
         signal = self.active_signals.get(symbol)
         bars = self.symbol_bars.get(symbol)
 
-        if not pos or not bars or bars.empty:
+        if not pos or bars is None or bars.empty:
             return None
 
         current_price = float(bars["close"].iloc[-1])
