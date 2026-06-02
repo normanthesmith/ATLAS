@@ -279,8 +279,11 @@ def get_thesis(symbol):
 engine.start()
 
 if __name__ == "__main__":
-    port = int(os.getenv("FLASK_PORT", 5000))
+    # Railway/Heroku inject the port to bind via $PORT and route all external
+    # traffic there. Honour it first, then FLASK_PORT, then default to 5000.
+    # Binding the wrong port makes every endpoint unreachable behind the proxy.
+    port = int(os.getenv("PORT") or os.getenv("FLASK_PORT") or 5000)
     debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
-    logger.info(f"ATLAS starting on port {port}")
+    logger.info(f"ATLAS starting on 0.0.0.0:{port}")
     app.run(host="0.0.0.0", port=port, debug=debug, use_reloader=False)
